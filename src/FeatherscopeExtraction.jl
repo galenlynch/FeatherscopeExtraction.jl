@@ -57,4 +57,46 @@ function convert_video_grayscale(
          end
 end
 
+function countframes!(img_raw, inputvid, offset = 1)
+    nframes = offset
+    while !eof(inputvid)
+        nframes += 1
+        read!(inputvid, img_raw)
+    end
+    seekstart(inputvid)
+    return nframes
+end
+
+function convert_feather_video_frames(input_fname)
+    inputio = VideoIO.open(input_fname)
+    imgs = try
+        inputvid = VideoIO.openvideo(inputio)
+        imgs = try
+            eof(inputvid) && error("empty video")
+
+            img_raw = VideoIO.read(inputvid)
+            img_height, img_width = size(img_raw)
+
+            img_gray = convert_featherscope_img(img_raw)
+
+            nframes = countframes!(img_raw, inputvid, 1)
+
+            imgs = Array{Gray{N6f10}, 3}(undef, img_height, img_width, nframes)
+            imgs[:, :, 1] = colorview(Gray, img_gray)
+            read!(inputvid, img_raw) # advance past first frame
+            for fno in 2:nframes
+                read!(inputvid, img_raw)
+                convert_featherscope_img!(img_gray, img_raw)
+                imgs[:, :, fno] = colorview(Gray, img_gray)
+            end
+            imgs
+        finally
+            close(inputvid)
+        end
+    finally
+        close(inputio)
+    end
+    return imgs
+end
+
 end # module
