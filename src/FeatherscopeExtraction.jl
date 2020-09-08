@@ -15,7 +15,8 @@ export convert_feather_video_frames,
     open_audio_sync,
     open_utinstants,
     feather_video_min_frame_planning,
-    streaming_intensities
+    streaming_intensities,
+    sync_searchreg
 
 include("files.jl")
 include("videos.jl")
