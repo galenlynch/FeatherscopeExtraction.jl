@@ -6,7 +6,7 @@ using VideoIO: openvideo, VideoReader
 import FFMPEG
 using FixedPointNumbers: Normed, N6f10
 using Mmap: mmap
-using Dates: DateTime
+using Dates: DateTime, Second, Millisecond
 
 import Base.Threads: @spawn, nthreads
 
@@ -16,6 +16,7 @@ export convert_feather_video_frames,
     open_audio_sync,
     open_utinstants,
     feather_video_min_frame_planning,
+    file_triplets,
     streaming_intensities,
     sync_searchreg
 
