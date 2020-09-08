@@ -10,6 +10,8 @@ using Dates: DateTime, Second, Millisecond
 
 import Base.Threads: @spawn, nthreads
 
+using GLUtilities: ndx_to_t, find_all_edge_triggers
+
 export convert_feather_video_frames,
     convert_featherscope_img,
     convert_featherscope_img!,
@@ -18,10 +20,12 @@ export convert_feather_video_frames,
     feather_video_min_frame_planning,
     file_triplets,
     streaming_intensities,
-    sync_searchreg
+    sync_searchreg,
+    video_sync_alignment
 
 include("files.jl")
 include("videos.jl")
 include("binary_files.jl")
+include("sync.jl")
 
 end # module
