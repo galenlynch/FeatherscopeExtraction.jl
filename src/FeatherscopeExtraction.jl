@@ -17,6 +17,7 @@ export convert_feather_video_frames,
     feather_video_min_frame_planning,
     streaming_intensities
 
+include("files.jl")
 include("videos.jl")
 include("binary_files.jl")
 

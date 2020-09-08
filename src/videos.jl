@@ -1,11 +1,3 @@
-const FEATHER_VIDEO_REG = r"videoOut_(\d{4})-(\d{2})-(\d{2})T(\d{2})_(\d{2})_(\d{2}).avi"
-
-const FEATHER_SYNC_REG = r"audioOut_(\d{4})-(\d{2})-(\d{2})T(\d{2})_(\d{2})_(\d{2})(?:\.(\d+)-04_00)?"
-
-function sync_searchreg(m::RegexMatch)
-    Regex("audioOut_$(m[1])-$(m[2])-$(m[3])T$(m[4])_$(m[5])_$(m[6])")
-end
-
 function convert_featherscope_rgb(x::RGB{Normed{UInt8, 8}})
     lowbits = convert(UInt16, reinterpret(blue(x))) >>> 3
     highbits = convert(UInt16, reinterpret(green(x))) << 3
