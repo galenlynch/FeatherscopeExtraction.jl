@@ -15,6 +15,7 @@ using GLUtilities: ndx_to_t, find_all_edge_triggers
 export convert_feather_video_frames,
     convert_featherscope_img,
     convert_featherscope_img!,
+    determine_featherscope_filetype,
     open_audio_sync,
     open_utinstants,
     feather_video_min_frame_planning,

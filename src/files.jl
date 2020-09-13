@@ -232,3 +232,16 @@ end
 
 file_triplets(indir::AbstractString, args...) =
     file_triplets(readdir(indir, join = true), args...)
+
+"""
+    determine_featherscope_filetype(inname::String) -> Union{Symbol, Nothing}
+
+Determine what type of FeatherScope file `inname` is, if any. If `inname` is a
+FeatherScope file, then returns either `:video`, `:sync`, or `:timestamp`
+depending on the file type, otherwise returns `nothing`.
+"""
+determine_featherscope_filetype(inname::AbstractString) =
+    occursin(FEATHER_VIDEO_REG, inname) ? :video     :
+    occursin(FEATHER_SYNC_REG,  inname) ? :sync      :
+    occursin(FEATHER_TS_REG,    inname) ? :timestamp :
+                                           nothing
