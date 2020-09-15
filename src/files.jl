@@ -247,3 +247,22 @@ determine_featherscope_filetype(inname::AbstractString) =
     occursin(FEATHER_SYNC_REG,  inname) ? sync      :
     occursin(FEATHER_TS_REG,    inname) ? timestamp :
                                            nothing
+
+function group_featherfiles(flist::AbstractVector{T}) where T<:AbstractString
+    videos = Vector{T}()
+    syncs = similar(videos)
+    timestamps = similar(videos)
+    for f in flist
+        t = determine_featherscope_filetype(f)
+        if t === nothing
+            continue
+        elseif t == video
+            push!(videos, f)
+        elseif t == sync
+            push!(syncs, f)
+        else
+            push!(timestamps, f)
+        end
+    end
+    return videos, syncs, timestamps
+end
