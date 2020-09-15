@@ -25,6 +25,7 @@ export convert_feather_video_frames,
     measure_framerate,
     streaming_intensities,
     sync_searchreg,
+    sync_triplets,
     triplet_sync_info,
     video_sync_alignment
 

@@ -92,3 +92,15 @@ function triplet_sync_info(vfname, sfname, tfname;
 
     return rel_sync_start_time, framerate, ts_outlier_ratio
 end
+
+function sync_triplets(trips; kwargs...)
+    nt = length(trips)
+    vid_offsets = Vector{Float64}(undef, nt)
+    ts_outlier_ratios = similar(vid_offsets)
+    framerates = Vector{Rational{Int}}(undef, nt)
+    for (i, (vf, sf, tf)) in enumerate(trips)
+        @inbounds vid_offsets[i], framerates[i], ts_outlier_ratios[i] =
+            triplet_sync_info(vf, sf, tf; kwargs...)
+    end
+    return vid_offsets, framerates, ts_outlier_ratios
+end
