@@ -51,10 +51,10 @@ end
 find_sync_edges(sync_data::AbstractMatrix, args...) =
     find_sync_edges(view(sync_data, 2, :), args...)
 
-function find_shutter_openings(shutter_signal::AbstractVector{<:Number},
+function find_shutter_edges(shutter_signal::AbstractVector{<:Number},
                                shutter_high = FEATHER_SHUTTER_HIGH)
     find_all_edge_triggers(shutter_signal, shutter_high / 2)
 end
 
-find_shutter_openings(sync_data::AbstractMatrix, args...) =
-    find_sync_edges(view(sync_data, 3, :), args...)
+find_shutter_edges(sync_data::AbstractMatrix, args...) =
+    find_shutter_edges(view(sync_data, 3, :), args...)
