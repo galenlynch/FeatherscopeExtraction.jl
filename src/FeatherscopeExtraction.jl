@@ -7,10 +7,11 @@ import FFMPEG
 using FixedPointNumbers: Normed, N6f10
 using Mmap: mmap
 using Dates: DateTime, Second, Millisecond
+using Statistics: mean
 
 import Base.Threads: @spawn, nthreads
 
-using GLUtilities: ndx_to_t, find_all_edge_triggers
+using GLUtilities: ndx_to_t, find_all_edge_triggers, indices_above_thresh
 
 export convert_feather_video_frames,
     convert_featherscope_img,
@@ -20,6 +21,7 @@ export convert_feather_video_frames,
     open_utinstants,
     feather_video_min_frame_planning,
     file_triplets,
+    measure_framerate,
     streaming_intensities,
     sync_searchreg,
     video_sync_alignment
