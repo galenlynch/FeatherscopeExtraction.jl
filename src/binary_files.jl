@@ -33,14 +33,14 @@ open_audio_sync(fname) = mmap_binary(Matrix{Float64}, fname, 3)
 
 function open_utinstants(fname, ver = v"2")
     if ver == v"1"
-        ts_raw = mmap_binary(fname, Float64, 1)
+        ts_raw = mmap_binary(Vector{Float64}, fname, 1)
         ts = convert.(Int64, ts_raw)
     elseif ver == v"2"
-        ts = mmap_binary(fname, Int64, 1)
+        ts = mmap_binary(Vector{Int64}, fname, 1)
     else
         throw(ArgumentError("Unknown version $ver"))
     end
-    ts::Vector{Int64}
+    ts
 end
 
 function find_sync_edges(sync_pulses::AbstractVector{<:Number},
