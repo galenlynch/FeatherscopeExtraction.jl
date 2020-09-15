@@ -7,7 +7,7 @@ import FFMPEG
 using FixedPointNumbers: Normed, N6f10
 using Mmap: mmap
 using Dates: DateTime, Second, Millisecond
-using Statistics: mean
+using Statistics: mean, median
 
 import Base.Threads: @spawn, nthreads
 
@@ -24,6 +24,7 @@ export convert_feather_video_frames,
     measure_framerate,
     streaming_intensities,
     sync_searchreg,
+    triplet_sync_info,
     video_sync_alignment
 
 include("files.jl")

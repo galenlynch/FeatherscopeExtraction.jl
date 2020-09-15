@@ -1,3 +1,10 @@
+function shutter_sync_edges(syncdata, shutter_thr = 0.1, sync_thr = 0.1)
+    shutter_edges = find_shutter_edges(syncdata, shutter_thr)
+    isempty(shutter_edges) && error("Did not find a shutter edge, check threshold")
+    sync_edges = find_sync_edges(syncdata, sync_thr)
+    return shutter_edges, sync_edges
+end
+
 """
     video_sync_alignment(shutter_edges::Vector{Int},
                          sync_edges::Vector{Int},
@@ -59,9 +66,29 @@ end
 
 function video_sync_alignment(syncdata::AbstractMatrix{<:AbstractFloat},
                               args...; shutter_thr = 0.1, sync_thr = 0.1,
-                              kwargs...)
-    shutter_edges = find_shutter_openings(syncdata, shutter_thr)
-    isempty(shutter_edges) && error("Did not find a shutter edge, check threshold")
-    sync_edges = find_sync_edges(syncdata, sync_thr)
+                              fs_sync = 48000.0, kwargs...)
+    shutter_edges, sync_edges = shutter_sync_edges(syncdata, shutter_thr, sync_thr)
     video_sync_alignment(shutter_edges, sync_edges, args...; kwargs...)
+end
+
+function triplet_sync_info(vfname, sfname, tfname;
+                           fs_sync = 48000.0, shutter_thr = 0.1, sync_thr = 0.1,
+                           exposure_thr = 0.014, x = :, y = :,
+                           framerate_precision = 1//100, kwargs...)
+    ts = open_utinstants(tfname)
+    ts_outlier_ratio = maximum(ts) / median(ts)
+
+    syncdata = open_audio_sync(sfname)
+    shutter_edges, sync_edges = shutter_sync_edges(syncdata, shutter_thr, sync_thr)
+    isempty(sync_edges) && error("Could not find sync edges")
+    framerate = measure_framerate(sync_edges, fs_sync, framerate_precision)
+
+    intensities = streaming_intensities(vfname, x, y)
+    exposed_ranges = indices_above_thresh(intensities, exposure_thr)
+
+    rel_sync_start_time = video_sync_alignment(shutter_edges, sync_edges,
+                                               exposed_ranges, framerate,
+                                               fs_sync = fs_sync, kwargs...)
+
+    return rel_sync_start_time, framerate, ts_outlier_ratio
 end
