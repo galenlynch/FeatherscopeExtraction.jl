@@ -4,6 +4,8 @@ const FEATHER_SYNC_REG = r"audioOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})
 
 const FEATHER_TS_REG = r"timestampsOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2})(?:\.(?<fractional>\d+)-04_00)?"
 
+@enum FeatherFile video sync timestamp
+
 mutable struct FileSet{T}
     files::Vector{T}
     dts::Vector{DateTime}
@@ -241,7 +243,7 @@ FeatherScope file, then returns either `:video`, `:sync`, or `:timestamp`
 depending on the file type, otherwise returns `nothing`.
 """
 determine_featherscope_filetype(inname::AbstractString) =
-    occursin(FEATHER_VIDEO_REG, inname) ? :video     :
-    occursin(FEATHER_SYNC_REG,  inname) ? :sync      :
-    occursin(FEATHER_TS_REG,    inname) ? :timestamp :
+    occursin(FEATHER_VIDEO_REG, inname) ? video     :
+    occursin(FEATHER_SYNC_REG,  inname) ? sync      :
+    occursin(FEATHER_TS_REG,    inname) ? timestamp :
                                            nothing
