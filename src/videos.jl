@@ -271,11 +271,10 @@ function feather_video_min_frame_planning(input_fname, thr, roi_x = :,
 
             fno = 1
             exposure_start = 0
-            nexposed = 0
             is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
                                                     norm, thr, nt)
-            nexposed = ifelse(is_exposed, nexposed + 1, 0)
-            in_exposure = nexposed >= shutter_delay
+            nexposed = ifelse(is_exposed, 1, 0)
+            in_exposure = nexposed > shutter_delay
             exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
                                             subtracted_maxvals, exposed_ranges,
                                             exposure_start, img_raw,
@@ -287,7 +286,7 @@ function feather_video_min_frame_planning(input_fname, thr, roi_x = :,
                 is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
                                                     norm, thr, nt)
                 nexposed = ifelse(is_exposed, nexposed + 1, 0)
-                in_exposure = nexposed >= shutter_delay
+                in_exposure = nexposed > shutter_delay
                 exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
                                                 subtracted_maxvals,
                                                 exposed_ranges, exposure_start,
