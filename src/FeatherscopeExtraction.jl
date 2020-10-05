@@ -11,7 +11,7 @@ using Statistics: mean, median
 
 import Base.Threads: @spawn, nthreads
 
-using GLUtilities: ndx_to_t, find_all_edge_triggers, indices_above_thresh
+using GLUtilities: ndx_to_t, find_all_edge_triggers
 
 export convert_feather_video_frames,
     convert_featherscope_img,
