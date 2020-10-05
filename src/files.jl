@@ -35,6 +35,8 @@ function sync_ts_datetime(m::RegexMatch)
     DateTime(timeparts..., millis)
 end
 
+sync_ts_datetime(s::AbstractString) = sync_ts_datetime(match(FEATHER_SYNC_REG, s))
+
 """
 Utility function for `file_triplets`. Add a match to the appropriate arrays and
 dict if its time is novel. Otherwise, add it to the unmatched array.
