@@ -4,11 +4,18 @@ const FEATHER_SHUTTER_HIGH = 5.0
 mmap_alloc(io, ::Type{T}, nrow, ncol) where T<: Matrix = mmap(io, T, (nrow, ncol))
 mmap_alloc(io, ::Type{T}, nrow, ncol) where T<:Vector = mmap(io, T, (ncol,))
 
-function __mmap_binary(::Type{T}, fname, nrow::Integer = 1) where T <: Array
+function estimate_nel(::Type{T}, fname) where T
     nbytes = filesize(fname)
-    elsize = sizeof(eltype(T))
-    nel = div(nbytes, elsize)
-    ncol = div(nel, nrow)
+    nel = div(nbytes, sizeof(T))
+end
+
+estimate_ncol(::Type{T}, fname, nrow::Integer = 1) where T =
+    div(estimate_nel(T, fname), nrow)
+
+estimate_sync_ncol(fname) = estimate_ncol(Float64, fname, 3)
+
+function __mmap_binary(::Type{T}, fname, nrow::Integer = 1) where T <: Array
+    ncol = estimate_ncol(eltype(T), fname, nrow)
     open(fname, "r") do io
         arr = mmap_alloc(io, T, nrow, ncol)
         arr
