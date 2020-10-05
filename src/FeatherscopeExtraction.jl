@@ -2,7 +2,7 @@ module FeatherscopeExtraction
 
 using ColorTypes: RGB, blue, green
 import VideoIO
-using VideoIO: openvideo, VideoReader
+using VideoIO: openvideo, VideoReader, get_number_frames
 import FFMPEG
 using FixedPointNumbers: Normed, N6f10
 using Mmap: mmap
@@ -21,6 +21,8 @@ export convert_feather_video_frames,
     open_utinstants,
     feather_video_min_frame_planning,
     file_triplets,
+    find_exposed_frame_ranges,
+    find_first_exposed_frame,
     group_featherfiles,
     measure_framerate,
     streaming_intensities,

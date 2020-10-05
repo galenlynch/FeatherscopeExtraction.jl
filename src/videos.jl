@@ -67,6 +67,23 @@ function countframes!(img_raw, inputvid, offset = 1)
     return nframes
 end
 
+function get_norm(roi_x, roi_y)
+    npx = length(roi_x) * length(roi_y)
+    norm = 1 / (reinterpret(N6f10(1)) * npx)
+    return norm
+end
+
+function frame_iter_preamble(fname, roi_x, roi_y)
+    r = openvideo(fname)
+    eof(r) && return nothing
+    framebuf_p = read(r)::PermutedDimsArray{RGB{Normed{UInt8,8}},2,(2, 1),(2, 1),Array{RGB{Normed{UInt8,8}},2}}
+    img_raw = parent(framebuf_p)
+
+    roi_xr, roi_yr = check_slices(img_raw, roi_x, roi_y)
+
+    return r, img_raw, roi_xr, roi_yr
+end
+
 """
     convert_feather_video_frames(input_fname; parentdir = tempdir())
 
@@ -75,36 +92,28 @@ converts a featherscope DIB RGB video into an array of grayscale images. if
 memory-mapped, otherwise they will be in memory.
 """
 function convert_feather_video_frames(input_fname; parentdir = tempdir())
-    inputio = VideoIO.open(input_fname)
-    imgs = try
-        inputvid = openvideo(inputio)
-        imgs = try
-            eof(inputvid) && error("empty video")
+    outs = frame_iter_preamble(input_fname, :, :)
+    outs === nothing && return Array{N6f10, 3}()
+    inputvid, img_raw, roi_xr, roi_yr = outs
+    img_width = length(roi_xr)
+    img_height = length(roi_yr)
+    nframes = get_number_frames(input_fname)
+    nframes === nothing && error("Cointainer $input_fname does not report number of frames")
 
-            img_raw_p = VideoIO.read(inputvid)::PermutedDimsArray{RGB{Normed{UInt8,8}},2,(2, 1),(2, 1),Array{RGB{Normed{UInt8,8}},2}}
-            img_raw = parent(img_raw_p)
-            img_width, img_height = size(img_raw)
-
-            nframes = countframes!(img_raw, inputvid, 1) # will leave starting frame
-            if !isempty(parentdir) && isdir(parentdir)
-                mpath, mio = mktemp(parentdir)
-                imgs = mmap(mio, Array{N6f10, 3}, (img_width, img_height, nframes))
-                close(mio)
-                rm(mpath)
-            else
-                imgs = Array{N6f10, 3}(undef, img_width, img_height, nframes)
-            end
-            for fno in 1:nframes
-                read!(inputvid, img_raw)
-                @inbounds convert_featherscope_img!(view(imgs, :, :, fno), img_raw)
-            end
-            imgs
-        finally
-            close(inputvid)
-        end
-    finally
-        close(inputio)
+    if !isempty(parentdir) && isdir(parentdir)
+        mpath, mio = mktemp(parentdir)
+        imgs = mmap(mio, Array{N6f10, 3}, (img_width, img_height, nframes))
+        close(mio)
+        rm(mpath)
+    else
+        imgs = Array{N6f10, 3}(undef, img_width, img_height, nframes)
     end
+    convert_featherscope_img!(view(imgs, :, :, 1), img_raw)
+    for fno in 2:nframes
+        read!(inputvid, img_raw)
+        convert_featherscope_img!(view(imgs, :, :, fno), img_raw)
+    end
+    imgs
     return imgs
 end
 
@@ -247,83 +256,145 @@ end
 function feather_video_min_frame_planning(input_fname, thr, roi_x = :,
                                           roi_y = :; shutter_delay = 1,
                                           nt = nthreads())
-  inputio = VideoIO.open(input_fname)
-    try
-        inputvid = openvideo(inputio)
-        try
-            eof(inputvid) && return
+    outs = frame_iter_preamble(fname)
+    outs === nothing && return
+    inputvid, img_raw, roi_xr, roi_yr = outs
+    norm = get_norm(roi_xr, roi_yr)
+    roi_max = Matrix{N6f10}(undef, length(roi_xr), length(roi_yr))
+    roi_min = similar(roi_max)
 
-            img_raw_p = VideoIO.read(inputvid)::PermutedDimsArray{RGB{Normed{UInt8,8}},2,(2, 1),(2, 1),Array{RGB{Normed{UInt8,8}},2}}
-            img_raw = parent(img_raw_p)
+    min_frames = Vector{typeof(roi_min)}()
+    subtracted_maxvals = Vector{N6f10}()
+    exposed_ranges = Vector{UnitRange{Int}}()
 
-            roi_xr, roi_yr = check_slices(img_raw, roi_x, roi_y)
-            nyr = length(roi_yr)
-            nxr = length(roi_xr)
-            npx = nxr * nyr
-            norm = 1/ (npx * reinterpret(N6f10(1)))
-
-            roi_max = Matrix{N6f10}(undef, nxr, nyr)
-            roi_min = similar(roi_max)
-
-            min_frames = Vector{typeof(roi_min)}()
-            subtracted_maxvals = Vector{N6f10}()
-            exposed_ranges = Vector{UnitRange{Int}}()
-
-            fno = 1
-            exposure_start = 0
-            is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
-                                                    norm, thr, nt)
-            nexposed = ifelse(is_exposed, 1, 0)
-            in_exposure = nexposed > shutter_delay
-            exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
-                                            subtracted_maxvals, exposed_ranges,
-                                            exposure_start, img_raw,
-                                            in_exposure, fno, roi_xr,
-                                            roi_yr, nt)
-            while !eof(inputvid)
-                read!(inputvid, img_raw)
-                fno += 1
-                is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
-                                                    norm, thr, nt)
-                nexposed = ifelse(is_exposed, nexposed + 1, 0)
-                in_exposure = nexposed > shutter_delay
-                exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
-                                                subtracted_maxvals,
-                                                exposed_ranges, exposure_start,
-                                                img_raw, in_exposure, fno,
-                                                roi_xr, roi_yr, nt)
-            end
-            if exposure_start > 0 # last frame was exposed, finish exposure
-                finish_exposure!(min_frames, subtracted_maxvals, exposed_ranges,
-                                 roi_max, roi_min, exposure_start, fno, nt)
-            end
-            return min_frames, subtracted_maxvals, exposed_ranges, fno
-        finally
-            close(inputvid)
-        end
-    finally
-        close(inputio)
+    fno = 1
+    exposure_start = 0
+    is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
+                                            norm, thr, nt)
+    nexposed = ifelse(is_exposed, 1, 0)
+    in_exposure = nexposed > shutter_delay
+    exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
+                                    subtracted_maxvals, exposed_ranges,
+                                    exposure_start, img_raw,
+                                    in_exposure, fno, roi_xr,
+                                    roi_yr, nt)
+    while !eof(inputvid)
+        read!(inputvid, img_raw)
+        fno += 1
+        is_exposed = determine_if_frame_exposed(img_raw, roi_xr, roi_yr,
+                                                norm, thr, nt)
+        nexposed = ifelse(is_exposed, nexposed + 1, 0)
+        in_exposure = nexposed > shutter_delay
+        exposure_start = exposure_incr!(roi_max, roi_min, min_frames,
+                                        subtracted_maxvals,
+                                        exposed_ranges, exposure_start,
+                                        img_raw, in_exposure, fno,
+                                        roi_xr, roi_yr, nt)
     end
+    if exposure_start > 0 # last frame was exposed, finish exposure
+        finish_exposure!(min_frames, subtracted_maxvals, exposed_ranges,
+                         roi_max, roi_min, exposure_start, fno, nt)
+    end
+    return min_frames, subtracted_maxvals, exposed_ranges, fno
 end
 
 function streaming_intensities(fname, roi_x = :, roi_y = :; nt = nthreads())
-    intensities = Float64[]
-    r = openvideo(fname)
-    eof(r) && return intensities
-    framebuf_p = read(r)::PermutedDimsArray{RGB{Normed{UInt8,8}},2,(2, 1),(2, 1),Array{RGB{Normed{UInt8,8}},2}}
-    img_raw = parent(framebuf_p)
+        outs = frame_iter_preamble(fname, roi_x, roi_y)
+    outs === nothing && return Float64[]
+    r, img_raw, roi_xr, roi_yr = outs
+    norm = get_norm(roi_xr, roi_yr)
 
-    roi_xr, roi_yr = check_slices(img_raw, roi_x, roi_y)
-    nxr = length(roi_xr)
-    nyr = length(roi_yr)
-
-    npx = nxr * nyr
-    norm = 1 / (reinterpret(N6f10(1)) * npx)
-
-    push!(intensities, frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt))
-    while !eof(r)
-        read!(r, img_raw)
-        push!(intensities, frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt))
+    nframes = get_number_frames(fname)
+    if nframes === nothing
+        error("Could not find the number of frames from video container $fname")
     end
+
+    intensities = Vector{Float64}(undef, nframes)
+    fno = 1
+    @inbounds intensities[fno] = frame_avg_intensity(img_raw, roi_xr, roi_yr,
+                                                   norm, nt)
+    while !eof(r) && fno < nframes
+        read!(r, img_raw)
+        fno += 1
+        @inbounds intensities[fno] = frame_avg_intensity(img_raw, roi_xr,
+                                                         roi_yr, norm, nt)
+    end
+    fno < nframes && resize!(intensities, fno)
     return intensities
+end
+
+function update_exposure_first_frame(ignore_exposure, intensity, thr)
+    above_thr = intensity >= thr
+    # if intensity falls below thr, ignore_exposure should stay false
+    ignore_exposure &= above_thr
+    is_exposed = !ignore_exposure & above_thr
+    ignore_exposure, is_exposed
+end
+
+"""
+    find_first_exposed_frame(fname, thr, roi_x = :, roi_y = : ;
+                             nt = nthreads(), shutter_delay = 1,
+                             skip_exposure_at_start = true) -> Union{Int, Nothing}
+
+Find the average intensity in the roi of successive frames of `fname`, and
+return the frame number where the intensity is greater than or equal to `thr`.
+If `fname` is empty, or if all frames have an average intensity in the roi less
+than `thr`, then return `nothing`.
+"""
+function find_first_exposed_frame(fname, thr, roi_x = :, roi_y = : ;
+                                  nt = nthreads(), shutter_delay = 1,
+                                  skip_exposure_at_start = true)
+    outs = frame_iter_preamble(fname, roi_x, roi_y)
+    outs === nothing && return nothing
+    r, img_raw, roi_xr, roi_yr = outs
+    norm = get_norm(roi_xr, roi_yr)
+
+    fno = 1
+    intensity = frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt)
+    ignore_exposure, is_exposed = update_exposure_first_frame(skip_exposure_at_start,
+                                                              intensity, thr)
+    nexposed = ifelse(is_exposed, 1, 0)
+    while !eof(r) & (nexposed <= shutter_delay)
+        fno += 1
+        read!(r, img_raw)
+        intensity = frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt)
+        ignore_exposure, is_exposed = update_exposure_first_frame(ignore_exposure,
+                                                                  intensity, thr)
+        nexposed = ifelse(is_exposed, nexposed + 1, 0)
+    end
+    return eof(r) ? nothing : fno
+end
+
+function find_exposed_frame_ranges(fname, thr, roi_x = :, roi_y = : ;
+                                   nt = nthreads(), shutter_delay = 1,
+                                   skip_exposure_at_start = true)
+    out = Vector{UnitRange{Int}}()
+    frame_info = frame_iter_preamble(fname, roi_x, roi_y)
+    frame_info === nothing && return out
+    r, img_raw, roi_xr, roi_yr = frame_info
+    norm = get_norm(roi_xr, roi_yr)
+
+    fno = 1
+    intensity = frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt)
+    ignore_exposure, is_exposed = update_exposure_first_frame(skip_exposure_at_start,
+                                                              intensity, thr)
+    nexposed = ifelse(is_exposed, 1, 0)
+    while !eof(r)
+        fno += 1
+        read!(r, img_raw)
+        intensity = frame_avg_intensity(img_raw, roi_xr, roi_yr, norm, nt)
+        ignore_exposure, is_exposed = update_exposure_first_frame(ignore_exposure,
+                                                                  intensity, thr)
+        if !is_exposed & (nexposed > shutter_delay) # Leaving exposure
+            last_exposed = fno - 1
+            push!(out, last_exposed - nexposed + shutter_delay + 1:
+                  last_exposed - shutter_delay)
+        end
+        nexposed = ifelse(is_exposed, nexposed + 1, 0)
+    end
+    if nexposed > shutter_delay # Unfinished exposure
+        # Do not account for the delay in the shutter closing at the end of file
+        push!(out, fno - nexposed + shutter_delay + 1: fno)
+    end
+    out
 end
