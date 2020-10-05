@@ -1,3 +1,26 @@
+"""
+    framedimensions(r::VideoReader) -> Union{Nothing, Tuple{Int, Int}}
+    framedimensions(f::AbstractString)
+
+Find the width and height of the first frame in a video, or return `nothing` if
+the video is empty. Returns a tuple of `(width, height)`.
+"""
+function framedimensions(r::VideoReader)
+    eof(r) && return
+    img = read(r)
+    height, width = size(img)
+    return width, height
+end
+
+function framedimensions(f::AbstractString)
+    r = openvideo(f)
+    try
+        framedimensions(r)
+    finally
+        close(r)
+    end
+end
+
 function convert_featherscope_rgb(x::RGB{Normed{UInt8, 8}})
     lowbits = convert(UInt16, reinterpret(blue(x))) >>> 3
     highbits = convert(UInt16, reinterpret(green(x))) << 3
