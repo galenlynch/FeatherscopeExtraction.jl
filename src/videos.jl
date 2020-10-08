@@ -52,7 +52,7 @@ end
 
 function convert_video_grayscale(
                                  input_fname,
-                                 output_fname;
+                                 soutput_fname;
                                  fps = 30.0
                                  )
     inputvid = openvideo(VideoIO.open(input_fname))
@@ -79,6 +79,41 @@ function convert_video_grayscale(
              end
          end
 end
+
+function convert_video_grayscale_streaming(input_fname, output_fname, fps,
+                                           props; scratch_dir = tempdir(),
+                                           force = true)
+    outputdir, _ = splitdir(output_fname)
+    if !(isempty(outputdir) || isdir(outputdir))
+        error("Cannot make $output_fname: $outputdir does not exist")
+    end
+    if !force && isfile(output_fname)
+        error("File $output_fname already exists, use `force=true` to overwrite")
+    end
+
+    outs = frame_iter_preamble(input_fname, :, :)
+    outs === nothing && return false
+    inputvid, img_raw, roi_xr, roi_yr = outs
+    graybuf = similar(img_raw, N6f10)
+    writebuf = PermutedDimsArray(graybuf, (2, 1))
+    encoder = prepareencoder(writebuf, framerate = fps,
+                             AVCodecContextProperties = props)
+    convert_featherscope_img!(graybuf, img_raw)
+    mktemp(scratch_dir) do temppath, io
+        frameno = 1
+        appendencode!(encoder, io, writebuf, frameno)
+        while !eof(inputvid)
+            frameno += 1
+            read!(inputvid, img_raw)
+            convert_featherscope_img!(graybuf, img_raw)
+            appendencode!(encoder, io, writebuf, frameno)
+        end
+        finishencode!(encoder, io)
+        mux(temppath, output_fname, fps, deletestream = false)
+    end
+    return true
+end
+
 
 function countframes!(img_raw, inputvid, offset = 1)
     nframes = offset
