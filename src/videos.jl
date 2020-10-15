@@ -314,7 +314,7 @@ end
 function feather_video_min_frame_planning(input_fname, thr, roi_x = :,
                                           roi_y = :; shutter_delay = 1,
                                           nt = nthreads())
-    outs = frame_iter_preamble(fname)
+    outs = frame_iter_preamble(input_fname, roi_x, roi_y)
     outs === nothing && return
     inputvid, img_raw, roi_xr, roi_yr = outs
     norm = get_norm(roi_xr, roi_yr)
