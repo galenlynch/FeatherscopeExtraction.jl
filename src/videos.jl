@@ -134,13 +134,13 @@ function frame_iter_preamble(fname)
 end
 
 """
-    convert_feather_video_frames(input_fname; parentdir = tempdir())
+    convert_feather_video_frames(input_fname; scratch_dir = tempdir())
 
 converts a featherscope DIB RGB video into an array of grayscale images. if
-`parentdir` is not empty and a valid directory, then the images will be
+`scratch_dir` is not empty and a valid directory, then the images will be
 memory-mapped, otherwise they will be in memory.
 """
-function convert_feather_video_frames(input_fname; parentdir = tempdir())
+function convert_feather_video_frames(input_fname; scratch_dir = tempdir())
     outs = frame_iter_preamble(input_fname)
     outs === nothing && return Array{N6f10, 3}()
     inputvid, img_raw = outs
@@ -148,8 +148,8 @@ function convert_feather_video_frames(input_fname; parentdir = tempdir())
     nframes = get_number_frames(input_fname)
     nframes === nothing && error("Cointainer $input_fname does not report number of frames")
 
-    if !isempty(parentdir) && isdir(parentdir)
-        mpath, mio = mktemp(parentdir)
+    if !isempty(scratch_dir) && isdir(scratch_dir)
+        mpath, mio = mktemp(scratch_dir)
         imgs = mmap(mio, Array{N6f10, 3}, (img_width, img_height, nframes))
         close(mio)
         rm(mpath)
