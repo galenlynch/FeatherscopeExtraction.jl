@@ -27,7 +27,15 @@ function convert_featherscope_rgb(x::RGB{Normed{UInt8, 8}})
     return lowbits | highbits
 end
 
-function convert_featherscope_img!(outimg, inimg)
+function convert_featherscope_img!(outimg::AbstractArray{UInt16}, inimg)
+    size(outimg) == size(inimg) || throw(ArgumentError("Sizes are not the same"))
+    @inbounds @simd ivdep for i in eachindex(inimg)
+        outimg[i] = convert_featherscope_rgb(inimg[i])
+    end
+    outimg
+end
+
+function convert_featherscope_img!(outimg::AbstractArray{N6f10}, inimg)
     size(outimg) == size(inimg) || throw(ArgumentError("Sizes are not the same"))
     @inbounds @simd ivdep for i in eachindex(inimg)
         outimg[i] = reinterpret(N6f10, convert_featherscope_rgb(inimg[i]))
