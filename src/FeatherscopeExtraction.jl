@@ -13,6 +13,7 @@ export convert_feather_video_frames,
     convert_featherscope_img,
     convert_featherscope_img!,
     determine_featherscope_filetype,
+    file_triplets,
     open_audio_sync,
     open_utinstants,
     framedimensions,
@@ -22,6 +23,5 @@ export convert_feather_video_frames,
 include("files.jl")
 include("videos.jl")
 include("binary_files.jl")
-include("sync.jl")
 
 end # module
