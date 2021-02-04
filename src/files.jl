@@ -27,12 +27,15 @@ end
 function sync_ts_datetime(m::RegexMatch)
     timeparts = ntuple(i -> parse(Int, m.captures[i]), Val(6))
     if m[:fractional] === nothing
-        millis = 0
+        rnd_millis = 0
+        rnd_secs = 0
     else
         frac_sec = parse(Float32, "0." * m[:fractional])
-        millis = round(Int, frac_sec * 1000)
+        raw_millis = round(Int, frac_sec * 1000)
+        rnd_secs, rnd_millis = divrem(raw_millis, 1000)
     end
-    DateTime(timeparts..., millis)
+    tmp_dt = DateTime(timeparts..., rnd_millis)
+    tmp_dt + Second(rnd_secs)
 end
 
 sync_ts_datetime(s::AbstractString) = sync_ts_datetime(match(FEATHER_SYNC_REG, s))
