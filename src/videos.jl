@@ -1,26 +1,3 @@
-"""
-    framedimensions(r::VideoReader) -> Union{Nothing, Tuple{Int, Int}}
-    framedimensions(f::AbstractString)
-
-Find the width and height of the first frame in a video, or return `nothing` if
-the video is empty. Returns a tuple of `(width, height)`.
-"""
-function framedimensions(r::VideoReader)
-    eof(r) && return
-    img = read(r)
-    height, width = size(img)
-    return width, height
-end
-
-function framedimensions(f::AbstractString)
-    r = openvideo(f)
-    try
-        framedimensions(r)
-    finally
-        close(r)
-    end
-end
-
 function convert_featherscope_rgb(x::RGB{Normed{UInt8, 8}})
     lowbits = convert(UInt16, reinterpret(blue(x))) >>> 3
     highbits = convert(UInt16, reinterpret(green(x))) << 3
@@ -89,7 +66,7 @@ function convert_video_grayscale(
 end
 
 function convert_video_grayscale_streaming(input_fname, output_fname, fps,
-                                           props; scratch_dir = tempdir(),
+                                           encoder_options; scratch_dir = tempdir(),
                                            force = true)
     outputdir, _ = splitdir(output_fname)
     if !(isempty(outputdir) || isdir(outputdir))
@@ -104,21 +81,18 @@ function convert_video_grayscale_streaming(input_fname, output_fname, fps,
     inputvid, img_raw = outs
     graybuf = similar(img_raw, N6f10)
     writebuf = PermutedDimsArray(graybuf, (2, 1))
-    encoder = prepareencoder(writebuf, framerate = fps,
-                             AVCodecContextProperties = props)
+    writer = open_video_out!(output_fname, writebuf; framerate = fps,
+                             encoder_options)
     convert_featherscope_img!(graybuf, img_raw)
-    mktemp(scratch_dir) do temppath, io
-        frameno = 1
-        appendencode!(encoder, io, writebuf, frameno)
-        while !eof(inputvid)
-            frameno += 1
-            read!(inputvid, img_raw)
-            convert_featherscope_img!(graybuf, img_raw)
-            appendencode!(encoder, io, writebuf, frameno)
-        end
-        finishencode!(encoder, io)
-        mux(temppath, output_fname, fps, deletestream = false)
+    frameno = 0
+    write(writer, writebuf, frameno)
+    while !eof(inputvid)
+        frameno += 1
+        read!(inputvid, img_raw)
+        convert_featherscope_img!(graybuf, img_raw)
+        write(writer, writebuf, frameno)
     end
+    close_video_out!(writer)
     return true
 end
 
