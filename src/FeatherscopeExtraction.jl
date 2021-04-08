@@ -2,7 +2,7 @@ module FeatherscopeExtraction
 
 using ColorTypes: RGB, blue, green
 import VideoIO
-using VideoIO: openvideo, get_number_frames, open_video_out!,
+using VideoIO: openvideo, get_number_frames, open_video_out,
     close_video_out!
 import FFMPEG
 using FixedPointNumbers: Normed, N6f10

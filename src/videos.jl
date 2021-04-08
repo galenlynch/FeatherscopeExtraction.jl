@@ -81,7 +81,7 @@ function convert_video_grayscale_streaming(input_fname, output_fname, fps,
     inputvid, img_raw = outs
     graybuf = similar(img_raw, N6f10)
     writebuf = PermutedDimsArray(graybuf, (2, 1))
-    writer = open_video_out!(output_fname, writebuf; framerate = fps,
+    writer = open_video_out(output_fname, writebuf; framerate = fps,
                              encoder_options)
     convert_featherscope_img!(graybuf, img_raw)
     frameno = 0
