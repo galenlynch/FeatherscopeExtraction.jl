@@ -1,19 +1,21 @@
-const FEATHER_VIDEO_REG = r"videoOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2}).avi"
+const FEATHER_VIDEO_REG =
+    r"videoOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2}).avi"
 
-const FEATHER_SYNC_REG = r"audioOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2})(?:\.(?<fractional>\d+))?(?<tz>[+-]\d{2}_\d{2})"
+const FEATHER_SYNC_REG =
+    r"audioOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2})(?:\.(?<fractional>\d+))?(?<tz>[+-]\d{2}_\d{2})"
 
-const FEATHER_TS_REG = r"timestampsOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2})(?:\.(?<fractional>\d+)-04_00)?"
+const FEATHER_TS_REG =
+    r"timestampsOut_(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hours>\d{2})_(?<minutes>\d{2})_(?<seconds>\d{2})(?:\.(?<fractional>\d+)-04_00)?"
 
 @enum FeatherFile video sync timestamp
 
 mutable struct FileSet{T}
     files::Vector{T}
     dts::Vector{DateTime}
-    f_dt_pairs::Dict{DateTime, T}
+    f_dt_pairs::Dict{DateTime,T}
 end
 
-FileSet{T}() where T = FileSet(Vector{T}(), Vector{DateTime}(),
-                               Dict{DateTime, T}())
+FileSet{T}() where {T} = FileSet(Vector{T}(), Vector{DateTime}(), Dict{DateTime,T}())
 
 function sync_searchreg(m::RegexMatch)
     Regex("audioOut_$(m[1])-$(m[2])-$(m[3])T$(m[4])_$(m[5])_$(m[6])")
@@ -56,8 +58,8 @@ function add_match!(d, arr, dtarr, unmatched, dt, f)
     end
 end
 
-add_match!(fs::FileSet, unmatched, dt, f) = add_match!(fs.f_dt_pairs, fs.files,
-                                                       fs.dts, unmatched, dt, f)
+add_match!(fs::FileSet, unmatched, dt, f) =
+    add_match!(fs.f_dt_pairs, fs.files, fs.dts, unmatched, dt, f)
 
 function sortset!(fs::FileSet)
     sp = sortperm(fs.dts)
@@ -127,8 +129,10 @@ files.
 Alternatively, a directory to read, `indir`, can be specified in which case the
 returned paths will begin with `indir`.
 """
-function file_triplets(all_files::AbstractVector{T} = readdir(),
-                       tol_millis::Integer = 300) where T<: AbstractString
+function file_triplets(
+    all_files::AbstractVector{T} = readdir(),
+    tol_millis::Integer = 300,
+) where {T<:AbstractString}
     # FileSets for each file type
     vidset = FileSet{T}()
     syncset = FileSet{T}()
@@ -166,7 +170,7 @@ function file_triplets(all_files::AbstractVector{T} = readdir(),
 
     # List of matched pairs, allowing timestamps to be nothing
     # tuples are (vid, sync, ts)
-    filepairs = Vector{Union{NTuple{3, T}, Tuple{T, T, Nothing}}}()
+    filepairs = Vector{Union{NTuple{3,T},Tuple{T,T,Nothing}}}()
     # Loop over sync files, and use their datetimes to find matching vid and
     # timestamp files. Mark used files as we go, so we can determine which were
     # never used.
@@ -192,7 +196,7 @@ function file_triplets(all_files::AbstractVector{T} = readdir(),
 
         # use lookup table to determine which of these times have a video file
         vidmatches = Vector{T}()
-        for offno = 0:(nsecs - 1)
+        for offno = 0:(nsecs-1)
             qdt = lower + Second(offno)
             vidf = get(vidset.f_dt_pairs, qdt, nothing)
             if vidf !== nothing
@@ -248,12 +252,11 @@ FeatherScope file, then returns either `:video`, `:sync`, or `:timestamp`
 depending on the file type, otherwise returns `nothing`.
 """
 determine_featherscope_filetype(inname::AbstractString) =
-    occursin(FEATHER_VIDEO_REG, inname) ? video     :
-    occursin(FEATHER_SYNC_REG,  inname) ? sync      :
-    occursin(FEATHER_TS_REG,    inname) ? timestamp :
-                                           nothing
+    occursin(FEATHER_VIDEO_REG, inname) ? video :
+    occursin(FEATHER_SYNC_REG, inname) ? sync :
+    occursin(FEATHER_TS_REG, inname) ? timestamp : nothing
 
-function group_featherfiles(flist::AbstractVector{T}) where T<:AbstractString
+function group_featherfiles(flist::AbstractVector{T}) where {T<:AbstractString}
     videos = Vector{T}()
     syncs = similar(videos)
     timestamps = similar(videos)
