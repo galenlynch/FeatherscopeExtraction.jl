@@ -1,20 +1,20 @@
 const FEATHER_SYNC_HIGH = 3.3
 const FEATHER_SHUTTER_HIGH = 5.0
 
-mmap_alloc(io, ::Type{T}, nrow, ncol) where T<: Matrix = mmap(io, T, (nrow, ncol))
-mmap_alloc(io, ::Type{T}, nrow, ncol) where T<:Vector = mmap(io, T, (ncol,))
+mmap_alloc(io, ::Type{T}, nrow, ncol) where {T<:Matrix} = mmap(io, T, (nrow, ncol))
+mmap_alloc(io, ::Type{T}, nrow, ncol) where {T<:Vector} = mmap(io, T, (ncol,))
 
-function estimate_nel(::Type{T}, fname) where T
+function estimate_nel(::Type{T}, fname) where {T}
     nbytes = filesize(fname)
     nel = div(nbytes, sizeof(T))
 end
 
-estimate_ncol(::Type{T}, fname, nrow::Integer = 1) where T =
+estimate_ncol(::Type{T}, fname, nrow::Integer = 1) where {T} =
     div(estimate_nel(T, fname), nrow)
 
 estimate_sync_ncol(fname) = estimate_ncol(Float64, fname, 3)
 
-function __mmap_binary(::Type{T}, fname, nrow::Integer = 1) where T <: Array
+function __mmap_binary(::Type{T}, fname, nrow::Integer = 1) where {T<:Array}
     ncol = estimate_ncol(eltype(T), fname, nrow)
     open(fname, "r") do io
         arr = mmap_alloc(io, T, nrow, ncol)
@@ -22,15 +22,14 @@ function __mmap_binary(::Type{T}, fname, nrow::Integer = 1) where T <: Array
     end
 end
 
-_mmap_binary(::Type{T}, fname, nrow) where T<:Matrix =
-    __mmap_binary(T, fname, nrow)
+_mmap_binary(::Type{T}, fname, nrow) where {T<:Matrix} = __mmap_binary(T, fname, nrow)
 
-function _mmap_binary(::Type{T}, fname, nrow) where T <: Vector
+function _mmap_binary(::Type{T}, fname, nrow) where {T<:Vector}
     nrow == 1 || throw(ArgumentError("nrow must be one for vectors"))
     __mmap_binary(T, fname, nrow)
 end
 
-function mmap_binary(::Type{T}, fname, nrow) where T <: Array
+function mmap_binary(::Type{T}, fname, nrow) where {T<:Array}
     nrow > 0 || throw(ArgumentError("nrow must be positive"))
     !isfile(fname) && throw(ArgumentError("File $fname does not exist"))
     _mmap_binary(T, fname, nrow)

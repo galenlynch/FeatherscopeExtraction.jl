@@ -1,4 +1,4 @@
-function convert_featherscope_rgb(x::RGB{Normed{UInt8, 8}})
+function convert_featherscope_rgb(x::RGB{Normed{UInt8,8}})
     lowbits = convert(UInt16, reinterpret(blue(x))) >>> 3
     highbits = convert(UInt16, reinterpret(green(x))) << 3
     return lowbits | highbits
@@ -35,39 +35,43 @@ function convert_featherscope_img(inimg::PermutedDimsArray)
     return PermutedDimsArray(outimg, (2, 1))
 end
 
-function convert_video_grayscale(
-                                 input_fname,
-                                 soutput_fname;
-                                 fps = 30.0
-                                 )
+function convert_video_grayscale(input_fname, soutput_fname; fps = 30.0)
     inputvid = openvideo(VideoIO.open(input_fname))
     rawimg = VideoIO.read(inputvid)
     fheight, fwidth = size(rawimg)
     grayimg = convert_featherscope_img(rawimg)
-    open(`ffmpeg
-         -loglevel warning
-         -y
-         -f rawvideo
-         -pix_fmt gray16le
-         -s:v $(fwidth)x$(fheight)
-         -r $fps
-         -i pipe:0
-         -map 0:v
-         -vcodec rawvideo
-         -pix_fmt gray16le
-         $(output_fname)`, "w") do out
-             write(out, rawview(parent(grayimg)))
-             while !eof(inputvid)
-                 read!(inputvid, rawimg)
-                 convert_featherscope_img!(grayimg, rawimg)
-                 write(out, rawview(parent(grayimg)))
-             end
-         end
+    open(
+        `ffmpeg
+        -loglevel warning
+        -y
+        -f rawvideo
+        -pix_fmt gray16le
+        -s:v $(fwidth)x$(fheight)
+        -r $fps
+        -i pipe:0
+        -map 0:v
+        -vcodec rawvideo
+        -pix_fmt gray16le
+        $(output_fname)`,
+        "w",
+    ) do out
+        write(out, rawview(parent(grayimg)))
+        while !eof(inputvid)
+            read!(inputvid, rawimg)
+            convert_featherscope_img!(grayimg, rawimg)
+            write(out, rawview(parent(grayimg)))
+        end
+    end
 end
 
-function convert_video_grayscale_streaming(input_fname, output_fname, fps,
-                                           encoder_options; scratch_dir = tempdir(),
-                                           force = true)
+function convert_video_grayscale_streaming(
+    input_fname,
+    output_fname,
+    fps,
+    encoder_options;
+    scratch_dir = tempdir(),
+    force = true,
+)
     outputdir, _ = splitdir(output_fname)
     if !(isempty(outputdir) || isdir(outputdir))
         error("Cannot make $output_fname: $outputdir does not exist")
@@ -81,8 +85,7 @@ function convert_video_grayscale_streaming(input_fname, output_fname, fps,
     inputvid, img_raw = outs
     graybuf = similar(img_raw, N6f10)
     writebuf = PermutedDimsArray(graybuf, (2, 1))
-    writer = open_video_out(output_fname, writebuf; framerate = fps,
-                             encoder_options)
+    writer = open_video_out(output_fname, writebuf; framerate = fps, encoder_options)
     convert_featherscope_img!(graybuf, img_raw)
     frameno = 0
     write(writer, writebuf, frameno)
@@ -109,7 +112,15 @@ end
 function frame_iter_preamble(fname)
     r = openvideo(fname)
     eof(r) && return nothing
-    framebuf_p = read(r)::PermutedDimsArray{RGB{Normed{UInt8,8}},2,(2, 1),(2, 1),Array{RGB{Normed{UInt8,8}},2}}
+    framebuf_p = read(
+        r,
+    )::PermutedDimsArray{
+        RGB{Normed{UInt8,8}},
+        2,
+        (2, 1),
+        (2, 1),
+        Array{RGB{Normed{UInt8,8}},2},
+    }
     img_raw = parent(framebuf_p)
 
     return r, img_raw
@@ -124,7 +135,7 @@ memory-mapped, otherwise they will be in memory.
 """
 function convert_feather_video_frames(input_fname; scratch_dir = tempdir())
     outs = frame_iter_preamble(input_fname)
-    outs === nothing && return Array{N6f10, 3}()
+    outs === nothing && return Array{N6f10,3}()
     inputvid, img_raw = outs
     img_width, img_height = size(img_raw)
     nframes = get_number_frames(input_fname)
@@ -132,16 +143,16 @@ function convert_feather_video_frames(input_fname; scratch_dir = tempdir())
 
     if !isempty(scratch_dir) && isdir(scratch_dir)
         mpath, mio = mktemp(scratch_dir)
-        imgs = mmap(mio, Array{N6f10, 3}, (img_width, img_height, nframes))
+        imgs = mmap(mio, Array{N6f10,3}, (img_width, img_height, nframes))
         close(mio)
         rm(mpath)
     else
-        imgs = Array{N6f10, 3}(undef, img_width, img_height, nframes)
+        imgs = Array{N6f10,3}(undef, img_width, img_height, nframes)
     end
-    convert_featherscope_img!(view(imgs, :, :, 1), img_raw)
-    for fno in 2:nframes
+    convert_featherscope_img!(view(imgs,:,:,1), img_raw)
+    for fno = 2:nframes
         read!(inputvid, img_raw)
-        convert_featherscope_img!(view(imgs, :, :, fno), img_raw)
+        convert_featherscope_img!(view(imgs,:,:,fno), img_raw)
     end
     imgs
     return imgs
