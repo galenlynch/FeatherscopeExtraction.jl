@@ -17,7 +17,8 @@ export convert_feather_video_frames,
     open_audio_sync,
     open_utinstants,
     group_featherfiles,
-    sync_searchreg
+    sync_searchreg,
+    sync_ts_datetime
 
 include("files.jl")
 include("videos.jl")
