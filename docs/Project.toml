@@ -1,0 +1,3 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+FeatherscopeExtraction = "dc26a3db-f226-49e4-b913-a88a22652240"
